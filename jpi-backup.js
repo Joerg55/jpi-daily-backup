@@ -19,7 +19,7 @@ const path = require('path');
 const {execSync} = require('child_process');
 const { exit } = require('process');
 
-const logFile = "/home/pi/.local/jpi-backup.log";
+const logFile = "/home/pi/logs/jpi-backup.log";
 const mountDir = "/home/fritznas/";
 const nasDir = "//fritz.box/fritz.nas/nas_ext/jpi/";
 const authFritznas = "/home/pi/.credentials/fritznas-pi";
@@ -140,12 +140,17 @@ function save() {
       deleteOldestFile(realDir, count); //älteste datei löschen
    });
 
-   //speiseplan mariadb
+   // //speiseplan mariadb
    let mariaFile = `${dir}mariadb/${getFormattedDate(datum)}_mariadb_speiseplan_backup.sql.gz`;
    run(`sudo mysqldump --defaults-extra-file=${authMariadb} --lock-tables --routines --databases menueplaner | gzip > ${mariaFile}`);
    deleteOldestFile(`${dir}mariadb/`, count);
 
-   //am monats-ersten bzw. montags iobroker-dateien kopieren
+   //evcc (sqlite3 /var/lib/evcc/evcc.db ".backup '/fritznas-zielverzeichnis/evcc_backup.gz'")
+   let evccFile = `${dir}evcc/${getFormattedDate(datum)}_evcc_backup.gz`;
+   run(`sqlite3 /var/lib/evcc/evcc.db ".backup '${evccFile}'" | gzip > ${evccFile}`);
+   deleteOldestFile(`${dir}evcc/`, count);
+
+   // am monats-ersten bzw. montags iobroker-dateien kopieren
    if (count == 3 || count == 4) copyIobroker(datum, `${dir}iobroker/`, count);
 }
 
