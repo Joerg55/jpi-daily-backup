@@ -51,14 +51,14 @@ function writeLog(err) {
 //input: @cmd: auszuführendes system-Kommando
 //       @onErrorTerminate = true beendet das Programm, wenn ein Fehler auftritt
 function run(cmd, onErrorTerminate = false) {
-   try {
-     execSync(cmd, {stdio: ['ignore', 'ignore', 'ignore']})
-     return true;
-   } catch (error) {
-      writeLog("Fehler in run: " + error.message);
-      if (onErrorTerminate) exit(1);
-      else return false;
-   }
+    try {
+        execSync(cmd, { stdio: 'inherit' });
+        return true;
+    } catch (error) {
+        writeLog("Fehler in run: " + error.message);
+        if (onErrorTerminate) exit(1);
+        return false;
+    }
 }
 
 //-----------------------------------------------------------------------------------
@@ -168,9 +168,16 @@ function save() {
 
    deleteOldestFile(`${dir}mariadb/`, count);
 
-   //--- evcc (sqlite3 /var/lib/evcc/evcc.db ".backup '/fritznas-zielverzeichnis/evcc_backup.gz'")
-   let evccFile = `${dir}evcc/${getFormattedDate(datum)}_evcc_backup.gz`;
-   run(`sqlite3 /var/lib/evcc/evcc.db ".backup '${evccFile}'" | gzip > ${evccFile}`);
+   //--- evcc (sqlite3 /var/lib/evcc/evcc.db ".backup '/home/pi/temp/evcc_backup.db'")
+   //lokale zwischenspeicherung nötig, da sqlite nicht mit cifs-fritznas zusammen arbeitet
+   const sourceFile = "/var/lib/evcc/evcc.db"; 
+   const destFile = `${dir}evcc/${getFormattedDate(datum)}_evcc_backup.db`;
+   const tempFile = "/home/pi/temp/evcc_backup.db";
+
+   if (run(`sqlite3 '${sourceFile}' ".backup '${tempFile}'"`)) {
+      run(`cp '${tempFile}' '${destFile}'`);
+   }
+   
    deleteOldestFile(`${dir}evcc/`, count);
 
    //--- am monats-ersten bzw. montags iobroker-dateien kopieren
