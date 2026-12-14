@@ -124,7 +124,7 @@ function save() {
       dir += "weekly/";
    } else dir += "daily/";
 
-   //tar-ausdrücke aus array 'tasks' zusammensetzen und ausführen
+   //--- tar-ausdrücke aus array 'tasks' zusammensetzen und ausführen
    tasks.forEach((task) => {
       let tokens = task.split(";");
       if (tokens.length < 2) return;
@@ -140,17 +140,40 @@ function save() {
       deleteOldestFile(realDir, count); //älteste datei löschen
    });
 
-   // //speiseplan mariadb
-   let mariaFile = `${dir}mariadb/${getFormattedDate(datum)}_mariadb_speiseplan_backup.sql.gz`;
-   run(`sudo mysqldump --defaults-extra-file=${authMariadb} --lock-tables --routines --databases menueplaner | gzip > ${mariaFile}`);
+   //--- mariadb
+   const excludedDbs = [   //(auszuschliessende dbs hier eintragen)
+      "information_schema",
+      "performance_schema",
+      "sys",
+      "nema",
+      "nemabattle",
+      "nema_prod",
+      "nematemp"
+   ];
+
+   const excludeArgs = excludedDbs //(erzeugt für jede auszuschliessende db den string '--ignore-database=db')
+      .map(db => `--ignore-database=${db}`)
+      .join(" ");
+
+   const mariaFile = `${dir}mariadb/${getFormattedDate(datum)}_mariadb_backup.sql.gz`;
+   
+   run(`sudo mariadb-dump --defaults-extra-file=${authMariadb} \
+      --all-databases \
+      ${excludeArgs} \
+      --routines \
+      --triggers \
+      --events \
+      --lock-all-tables \
+      | gzip > ${mariaFile}`);
+
    deleteOldestFile(`${dir}mariadb/`, count);
 
-   //evcc (sqlite3 /var/lib/evcc/evcc.db ".backup '/fritznas-zielverzeichnis/evcc_backup.gz'")
+   //--- evcc (sqlite3 /var/lib/evcc/evcc.db ".backup '/fritznas-zielverzeichnis/evcc_backup.gz'")
    let evccFile = `${dir}evcc/${getFormattedDate(datum)}_evcc_backup.gz`;
    run(`sqlite3 /var/lib/evcc/evcc.db ".backup '${evccFile}'" | gzip > ${evccFile}`);
    deleteOldestFile(`${dir}evcc/`, count);
 
-   // am monats-ersten bzw. montags iobroker-dateien kopieren
+   //--- am monats-ersten bzw. montags iobroker-dateien kopieren
    if (count == 3 || count == 4) copyIobroker(datum, `${dir}iobroker/`, count);
 }
 
