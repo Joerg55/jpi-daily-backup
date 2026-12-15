@@ -61,24 +61,24 @@ function run(cmd, onErrorTerminate = false) {
     }
 }
 
-//-----------------------------------------------------------------------------------
-//brief: löscht älteste datei
-//input: @dir: directory in dem die älteste datei gelöscht werden soll
-//       @min: mindestanzahl an dateien, die im verzeichnis verbleiben und nicht gelöscht werden sollen
-//       @filter: berücksichtigt nur dateinamen, die 'filter' enthalten
-function deleteOldFiles_sik(dir, min = 1, filter = "") {
-   let files = fs.readdirSync(dir);
-   if (filter !== "") files = files.filter(file => file.includes(filter));
-   if (files.length <= min) return;
+// //-----------------------------------------------------------------------------------
+// //brief: löscht älteste datei
+// //input: @dir: directory in dem die älteste datei gelöscht werden soll
+// //       @min: mindestanzahl an dateien, die im verzeichnis verbleiben und nicht gelöscht werden sollen
+// //       @filter: berücksichtigt nur dateinamen, die 'filter' enthalten
+// function deleteOldFiles_sik(dir, min = 1, filter = "") {
+//    let files = fs.readdirSync(dir);
+//    if (filter !== "") files = files.filter(file => file.includes(filter));
+//    if (files.length <= min) return;
  
-   files.sort((a, b) => {
-     const aTime = fs.statSync(path.join(dir, a)).mtime;
-     const bTime = fs.statSync(path.join(dir, b)).mtime;
-     return aTime - bTime;
-   });
+//    files.sort((a, b) => {
+//      const aTime = fs.statSync(path.join(dir, a)).mtime;
+//      const bTime = fs.statSync(path.join(dir, b)).mtime;
+//      return aTime - bTime;
+//    });
  
-   fs.unlinkSync(path.join(dir, files[0])); //älteste Datei löschen
-}
+//    fs.unlinkSync(path.join(dir, files[0])); //älteste Datei löschen
+// }
 
 //-----------------------------------------------------------------------------------
 //brief: löscht ältere dateien, behält nur die 'keepCount' aktuellsten
@@ -145,15 +145,15 @@ function copyIobroker(datum, zielDir, min) {
 
    try {
       const files = fs.readdirSync(dir, { withFileTypes: true })
-        .filter(entry => entry.isFile())
-        .map(entry => {
-            const filePath = path.join(directory, entry.name);
+         .filter(entry => entry.isFile())
+         .map(entry => {
+            const filePath = path.join(dir, entry.name);
 
             return {
-                path: filePath,
-                mtime: fs.statSync(filePath).mtimeMs
+                  path: filePath,
+                  mtime: fs.statSync(filePath).mtimeMs
             };
-        });
+         });
 
       if (files.length < 2) return;
       
@@ -161,6 +161,7 @@ function copyIobroker(datum, zielDir, min) {
 
       for (const file of files.slice(0, 2)) { //die beiden aktuellsten kopieren
          if (new Date(file.mtime).toDateString() !== new Date(datum).toDateString()) continue; //nur dateien mit dem aktuellen datum kopieren
+         //console.log(`pfad: ${file.path}, datei: ${path.join(zielDir, path.basename(file.path))}`);
          fs.copyFileSync(file.path, path.join(zielDir, path.basename(file.path)));
       }
 
@@ -172,7 +173,7 @@ function copyIobroker(datum, zielDir, min) {
 
 //-----------------------------------------------------------------------------------
 function save() {
-   const datum = new Date();
+   const datum = new Date(); //aktuelles datum
    let dir = mountDir; //schreiben in mountDir bewirkt schreiben in nasDir (z. B.: //fritz.box/fritz.nas/nas_ext/jpi/daily)
    let count = 6; //anzahl aufzubewahrender Dateien (6 fürs daily-verzeichnis; 'montag' kommt ins weekly-verzeichnis)
    
@@ -184,68 +185,63 @@ function save() {
       dir += "weekly/";
    } else dir += "daily/";
 
-   // //--- tar-ausdrücke aus array 'tasks' zusammensetzen und ausführen
-   // tasks.forEach((task) => {
-   //    let tokens = task.split(";");
-   //    if (tokens.length < 2) return;
+   //--- tar-ausdrücke aus array 'tasks' zusammensetzen und ausführen
+   tasks.forEach((task) => {
+      let tokens = task.split(";");
+      if (tokens.length < 2) return;
 
-   //    let realDir = dir + tokens[0];
-   //    if (!fs.existsSync(realDir)) fs.mkdirSync(realDir); //verzeichnis erstellen, falls nicht vorhanden (eine ebene!)
-   //    let file = `${realDir}/${getFormattedDate(new Date())}_${tokens[0]}_backup.tar.gz`;
+      let realDir = dir + tokens[0];
+      if (!fs.existsSync(realDir)) fs.mkdirSync(realDir); //verzeichnis erstellen, falls nicht vorhanden (eine ebene!)
+      let file = `${realDir}/${getFormattedDate(new Date())}_${tokens[0]}_backup.tar.gz`;
 
-   //    let exclude="";
-   //    tokens.forEach((token) => {if (token.startsWith(" --exclude")) exclude += token;}); 
+      let exclude="";
+      tokens.forEach((token) => {if (token.startsWith(" --exclude")) exclude += token;}); 
       
-   //    run(`tar${exclude} -czf ${file}${tokens[1]}`); //tar-cmd ausführen
-   //    deleteOldFiles(realDir, count); //älteste datei löschen
-   // });
+      run(`tar${exclude} -czf ${file}${tokens[1]}`); //tar-cmd ausführen
+      deleteOldFiles(realDir, count); //älteste datei löschen
+   });
 
-   // //--- mariadb
-   // const excludedDbs = [   //(auszuschliessende dbs hier eintragen)
-   //    "information_schema",
-   //    "performance_schema",
-   //    "sys",
-   //    "nema",
-   //    "nemabattle",
-   //    "nema_prod",
-   //    "nematemp"
-   // ];
+   //--- mariadb
+   const excludedDbs = [   //(auszuschliessende dbs hier eintragen)
+      "information_schema",
+      "performance_schema",
+      "sys",
+      "nema",
+      "nemabattle",
+      "nema_prod",
+      "nematemp"
+   ];
 
-   // const excludeArgs = excludedDbs //(erzeugt für jede auszuschliessende db den string '--ignore-database=db')
-   //    .map(db => `--ignore-database=${db}`)
-   //    .join(" ");
+   const excludeArgs = excludedDbs //(erzeugt für jede auszuschliessende db den string '--ignore-database=db')
+      .map(db => `--ignore-database=${db}`)
+      .join(" ");
 
-   // const mariaFile = `${dir}mariadb/${getFormattedDate(datum)}_mariadb_backup.sql.gz`;
+   const mariaFile = `${dir}mariadb/${getFormattedDate(datum)}_mariadb_backup.sql.gz`;
    
-   // run(`sudo mariadb-dump --defaults-extra-file=${authMariadb} \
-   //    --all-databases \
-   //    ${excludeArgs} \
-   //    --routines \
-   //    --triggers \
-   //    --events \
-   //    --lock-all-tables \
-   //    | gzip > ${mariaFile}`);
+   run(`sudo mariadb-dump --defaults-extra-file=${authMariadb} \
+      --all-databases \
+      ${excludeArgs} \
+      --routines \
+      --triggers \
+      --events \
+      --lock-all-tables \
+      | gzip > ${mariaFile}`);
 
-   // deleteOldFiles(`${dir}mariadb/`, count);
+   deleteOldFiles(`${dir}mariadb/`, count);
 
-   // //--- evcc (sqlite3 /var/lib/evcc/evcc.db ".backup '/home/pi/temp/evcc_backup.db'")
-   // //lokale zwischenspeicherung nötig, da sqlite nicht mit cifs-fritznas zusammen arbeitet
-   // const sourceFile = "/var/lib/evcc/evcc.db"; 
-   // const destFile = `${dir}evcc/${getFormattedDate(datum)}_evcc_backup.db`;
-   // const tempFile = "/home/pi/temp/evcc_backup.db";
+   //--- evcc (sqlite3 /var/lib/evcc/evcc.db ".backup '/home/pi/temp/evcc_backup.db'")
+   //lokale zwischenspeicherung nötig, da sqlite nicht mit cifs-fritznas zusammen arbeitet
+   const sourceFile = "/var/lib/evcc/evcc.db"; 
+   const destFile = `${dir}evcc/${getFormattedDate(datum)}_evcc_backup.db`;
+   const tempFile = "/home/pi/temp/evcc_backup.db";
 
-   // if (run(`sqlite3 '${sourceFile}' ".backup '${tempFile}'"`)) {
-   //    run(`cp '${tempFile}' '${destFile}'`);
-   // }
+   if (run(`sqlite3 '${sourceFile}' ".backup '${tempFile}'"`)) {  //backup in temp-verzeichnis
+      run(`cp '${tempFile}' '${destFile}'`);                      //nach fritzbox kopieren   
+   }
    
-   // deleteOldFiles(`${dir}evcc/`, count);
+   deleteOldFiles(`${dir}evcc/`, count);
 
    //--- am monats-ersten bzw. montags iobroker-dateien kopieren
-   
-   
-   count = 3;
-   
-   
    if (count == 3 || count == 4) copyIobroker(datum, `${dir}iobroker/`, count);
 }
 
