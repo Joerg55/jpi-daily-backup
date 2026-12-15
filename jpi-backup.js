@@ -80,6 +80,9 @@ function deleteOldFiles_sik(dir, min = 1, filter = "") {
    fs.unlinkSync(path.join(dir, files[0])); //älteste Datei löschen
 }
 
+//-----------------------------------------------------------------------------------
+//brief: löscht ältere dateien, behält nur die 'keepCount' aktuellsten
+//input: @dir: directory in dem die älteste datei gelöscht werden soll
 function deleteOldFiles(directory, keepCount) {
     const files = fs.readdirSync(directory, { withFileTypes: true })
         .filter(entry => entry.isFile())
@@ -102,6 +105,35 @@ function deleteOldFiles(directory, keepCount) {
     }
 }
 
+// //-----------------------------------------------------------------------------------
+// //brief: kopiert die iobroker-backups von mountDir/daily/iobroker zu mountDir/weekly/iobroker bzw. zu mountDir/monthly/iobroker
+// //input: @datum: das datum an dem dieses script gerade ausgeführt wird
+// //       @zielDir: das ziel-verzeichnis für die kopien (mountDir/weekly bzw. mountDir/monthly)
+// //       @min: anzahl der dateien, die im zielverzeichnis mindestens erhalten bleiben sollen 
+// function copyIobroker_alt(datum, zielDir, min) {
+//    let dir = `${mountDir}daily/iobroker/`;
+
+//    try {
+//       const files = fs.readdirSync(dir);
+//       if (files.length < 2) return;
+   
+//       files.sort((a, b) => { //nach datum absteigend sortieren; jüngste datei ist index 0
+//          const aTime = fs.statSync(path.join(dir, a)).mtime;
+//          const bTime = fs.statSync(path.join(dir, b)).mtime;
+//          return bTime - aTime;
+//       });
+
+//       for (let i = 0; i < 2; i++) { //die beiden jüngsten dateien kopieren (javascript + iobroker)
+//          let fileDate = (fs.statSync(path.join(dir, files[i])).mtime).toISOString().split('T')[0];
+//          if (fileDate == datum.toISOString().split('T')[0]) { //fileDate == aktuelles Datum?
+//             fs.copyFileSync(path.join(dir, files[i]), path.join(zielDir, files[i]));
+//             deleteOldestFile(zielDir, min, ((i===0) ? "javascript_" : "iobroker_"));
+//          }
+//       }
+//    } catch (err) {
+//       writeLog("Fehler in copyIobroker: " + err.message);
+//    }
+// }
 
 //-----------------------------------------------------------------------------------
 //brief: kopiert die iobroker-backups von mountDir/daily/iobroker zu mountDir/weekly/iobroker bzw. zu mountDir/monthly/iobroker
@@ -112,8 +144,6 @@ function copyIobroker(datum, zielDir, min) {
    let dir = `${mountDir}daily/iobroker/`;
 
    try {
-      //const files = fs.readdirSync(dir);
-
       const files = fs.readdirSync(dir, { withFileTypes: true })
         .filter(entry => entry.isFile())
         .map(entry => {
@@ -125,28 +155,15 @@ function copyIobroker(datum, zielDir, min) {
             };
         });
 
-      
-      
-      
-      
-      
       if (files.length < 2) return;
-   
-      // files.sort((a, b) => { //nach datum absteigend sortieren; jüngste datei ist index 0
-      //    const aTime = fs.statSync(path.join(dir, a)).mtime;
-      //    const bTime = fs.statSync(path.join(dir, b)).mtime;
-      //    return bTime - aTime;
-      // });
+      
+      files.sort((a, b) => b.mtime - a.mtime);  //neueste dateien zuerst
 
-      files.sort((a, b) => b.mtime - a.mtime);
-
-      for (let i = 0; i < 2; i++) { //die beiden jüngsten dateien kopieren (javascript + iobroker)
-         let fileDate = (fs.statSync(path.join(dir, files[i])).mtime).toISOString().split('T')[0];
-         if (fileDate == datum.toISOString().split('T')[0]) { //fileDate == aktuelles Datum?
-            fs.copyFileSync(path.join(dir, files[i]), path.join(zielDir, files[i]));
-            deleteOldFiles(zielDir, min, ((i===0) ? "javascript_" : "iobroker_"));
-         }
+      for (const file of files.slice(0, 2)) { //die beiden aktuellsten kopieren
+         fs.copyFileSync(file.path, path.join(zielDir, path.basename(file.path)));
       }
+
+      deleteOldFiles(zielDir, min*2); //2 dateien pro sicherung (iobroker + javasript)
    } catch (err) {
       writeLog("Fehler in copyIobroker: " + err.message);
    }
