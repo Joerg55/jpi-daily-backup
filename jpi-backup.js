@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const {execSync} = require('child_process');
 const { exit } = require('process');
+const { isStringOneByteRepresentation } = require('v8');
 
 const logFile = "/home/pi/logs/jpi-backup.log";
 const mountDir = "/home/fritznas/";
@@ -52,8 +53,8 @@ function writeLog(err) {
 //       @onErrorTerminate = true beendet das Programm, wenn ein Fehler auftritt
 function run(cmd, onErrorTerminate = false) {
     try {
-        execSync(cmd, { stdio: 'inherit' });
-        return true;
+      execSync(cmd, { stdio: 'ignore' }); //inherit anstatt ignore für fehlersuche -> stdio, sterr landen in konsole
+      return true;
     } catch (error) {
         writeLog("Fehler in run: " + error.message);
         if (onErrorTerminate) exit(1);
@@ -61,33 +62,14 @@ function run(cmd, onErrorTerminate = false) {
     }
 }
 
-// //-----------------------------------------------------------------------------------
-// //brief: löscht älteste datei
-// //input: @dir: directory in dem die älteste datei gelöscht werden soll
-// //       @min: mindestanzahl an dateien, die im verzeichnis verbleiben und nicht gelöscht werden sollen
-// //       @filter: berücksichtigt nur dateinamen, die 'filter' enthalten
-// function deleteOldFiles_sik(dir, min = 1, filter = "") {
-//    let files = fs.readdirSync(dir);
-//    if (filter !== "") files = files.filter(file => file.includes(filter));
-//    if (files.length <= min) return;
- 
-//    files.sort((a, b) => {
-//      const aTime = fs.statSync(path.join(dir, a)).mtime;
-//      const bTime = fs.statSync(path.join(dir, b)).mtime;
-//      return aTime - bTime;
-//    });
- 
-//    fs.unlinkSync(path.join(dir, files[0])); //älteste Datei löschen
-// }
-
 //-----------------------------------------------------------------------------------
 //brief: löscht ältere dateien, behält nur die 'keepCount' aktuellsten
 //input: @dir: directory in dem die älteste datei gelöscht werden soll
-function deleteOldFiles(directory, keepCount) {
-    const files = fs.readdirSync(directory, { withFileTypes: true })
+function deleteOldFiles(dir, keepCount) {
+    const files = fs.readdirSync(dir, { withFileTypes: true })
         .filter(entry => entry.isFile())
         .map(entry => {
-            const filePath = path.join(directory, entry.name);
+            const filePath = path.join(dir, entry.name);
 
             return {
                 path: filePath,
@@ -95,45 +77,14 @@ function deleteOldFiles(directory, keepCount) {
             };
         });
 
-    // Neueste Dateien zuerst
-    files.sort((a, b) => b.mtime - a.mtime);
+    files.sort((a, b) => b.mtime - a.mtime); // neueste dateien zuerst
 
     // Ältere Dateien löschen
     for (const file of files.slice(keepCount)) {
         fs.unlinkSync(file.path);
-        console.log(`Gelöscht: ${file.path}`);
+        //console.log(`Gelöscht: ${file.path}`);
     }
 }
-
-// //-----------------------------------------------------------------------------------
-// //brief: kopiert die iobroker-backups von mountDir/daily/iobroker zu mountDir/weekly/iobroker bzw. zu mountDir/monthly/iobroker
-// //input: @datum: das datum an dem dieses script gerade ausgeführt wird
-// //       @zielDir: das ziel-verzeichnis für die kopien (mountDir/weekly bzw. mountDir/monthly)
-// //       @min: anzahl der dateien, die im zielverzeichnis mindestens erhalten bleiben sollen 
-// function copyIobroker_alt(datum, zielDir, min) {
-//    let dir = `${mountDir}daily/iobroker/`;
-
-//    try {
-//       const files = fs.readdirSync(dir);
-//       if (files.length < 2) return;
-   
-//       files.sort((a, b) => { //nach datum absteigend sortieren; jüngste datei ist index 0
-//          const aTime = fs.statSync(path.join(dir, a)).mtime;
-//          const bTime = fs.statSync(path.join(dir, b)).mtime;
-//          return bTime - aTime;
-//       });
-
-//       for (let i = 0; i < 2; i++) { //die beiden jüngsten dateien kopieren (javascript + iobroker)
-//          let fileDate = (fs.statSync(path.join(dir, files[i])).mtime).toISOString().split('T')[0];
-//          if (fileDate == datum.toISOString().split('T')[0]) { //fileDate == aktuelles Datum?
-//             fs.copyFileSync(path.join(dir, files[i]), path.join(zielDir, files[i]));
-//             deleteOldestFile(zielDir, min, ((i===0) ? "javascript_" : "iobroker_"));
-//          }
-//       }
-//    } catch (err) {
-//       writeLog("Fehler in copyIobroker: " + err.message);
-//    }
-// }
 
 //-----------------------------------------------------------------------------------
 //brief: kopiert die iobroker-backups von mountDir/daily/iobroker zu mountDir/weekly/iobroker bzw. zu mountDir/monthly/iobroker
@@ -144,7 +95,7 @@ function copyIobroker(datum, zielDir, min) {
    let dir = `${mountDir}daily/iobroker/`;
 
    try {
-      const files = fs.readdirSync(dir, { withFileTypes: true })
+      const files = fs.readdirSync(dir, { withFileTypes: true }) //alle dateien aus dir; keine directories
          .filter(entry => entry.isFile())
          .map(entry => {
             const filePath = path.join(dir, entry.name);
