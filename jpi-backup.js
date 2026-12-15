@@ -51,13 +51,17 @@ function writeLog(err) {
 //brief: führt system-Kommando 'cmd' synchron aus
 //input: @cmd: auszuführendes system-Kommando
 //       @onErrorTerminate = true beendet das Programm, wenn ein Fehler auftritt
-function run(cmd, onErrorTerminate = false) {
+//       @noError = true -> fehler wird nicht gezählt und nicht im log eingetragen
+function run(cmd, onErrorTerminate = false, noError = false) {
     try {
       execSync(cmd, { stdio: 'ignore' }); //inherit anstatt ignore für fehlersuche -> stdio, sterr landen in konsole
       return true;
     } catch (error) {
-      errors += 1;
-      writeLog("Fehler in run: " + error.message);
+      if (!noError) { //umount fehler nicht zählen
+         errors += 1; 
+         writeLog("Fehler in run: " + error.message);
+      }
+
       if (!onErrorTerminate) return false;
      
       writeLog(`- Datensicherung jpi-backup.js mit ${errors} Fehler(n) abgeschlossen`);
@@ -202,10 +206,11 @@ function save() {
 //-----------------------------------------------------------------------------------
 function init() {
    process.on('exit', () => { //exit-handler (aufräumen)
-      run(`sudo umount ${mountDir}`);
+      run(`sudo umount ${mountDir}`, false, true);
    });
 
-   run(`sudo umount ${mountDir}`); //async:  exec(`sudo umount ${mountDir}`, (error, stdout, stderr) => {}); //prophylaktisch: umount fritzbox
+   run(`sudo umount ${mountDir}`, false, true); //async:  exec(`sudo umount ${mountDir}`, (error, stdout, stderr) => {}); //prophylaktisch: umount fritzbox
+   
    let cmd = `sudo mount -t cifs -o credentials=${authFritznas},noserverino,rw,uid=pi,gid=pi,file_mode=0777,dir_mode=0777,vers=3.1.1 ${nasDir} ${mountDir}`;
    run(cmd, true); //fritzbox mounten; exit bei mount-fehler
 }
