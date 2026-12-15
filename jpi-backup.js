@@ -56,9 +56,12 @@ function run(cmd, onErrorTerminate = false) {
       execSync(cmd, { stdio: 'ignore' }); //inherit anstatt ignore für fehlersuche -> stdio, sterr landen in konsole
       return true;
     } catch (error) {
-        writeLog("Fehler in run: " + error.message);
-        if (onErrorTerminate) exit(1);
-        return false;
+      errors += 1;
+      writeLog("Fehler in run: " + error.message);
+      if (!onErrorTerminate) return false;
+     
+      writeLog(`- Datensicherung jpi-backup.js mit ${errors} Fehler(n) abgeschlossen`);
+      exit(1); //programmabbruch
     }
 }
 
@@ -209,6 +212,8 @@ function init() {
 
 //-----------------------------------------------------------------------------------
 //brief: start von jpi-backup.js
+let errors = 0;
+
 init();
 save();
-writeLog("- Datensicherung jpi-backup.js erfolgreich abgeschlossen");
+writeLog(`- Datensicherung jpi-backup.js mit ${errors} Fehler(n) abgeschlossen`);
