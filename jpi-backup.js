@@ -66,7 +66,7 @@ function run(cmd, onErrorTerminate = false) {
 //input: @dir: directory in dem die älteste datei gelöscht werden soll
 //       @min: mindestanzahl an dateien, die im verzeichnis verbleiben und nicht gelöscht werden sollen
 //       @filter: berücksichtigt nur dateinamen, die 'filter' enthalten
-function deleteOldestFile(dir, min = 1, filter = "") {
+function deleteOldFiles_sik(dir, min = 1, filter = "") {
    let files = fs.readdirSync(dir);
    if (filter !== "") files = files.filter(file => file.includes(filter));
    if (files.length <= min) return;
@@ -79,6 +79,29 @@ function deleteOldestFile(dir, min = 1, filter = "") {
  
    fs.unlinkSync(path.join(dir, files[0])); //älteste Datei löschen
 }
+
+function deleteOldFiles(directory, keepCount) {
+    const files = fs.readdirSync(directory, { withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => {
+            const filePath = path.join(directory, entry.name);
+
+            return {
+                path: filePath,
+                mtime: fs.statSync(filePath).mtimeMs
+            };
+        });
+
+    // Neueste Dateien zuerst
+    files.sort((a, b) => b.mtime - a.mtime);
+
+    // Ältere Dateien löschen
+    for (const file of files.slice(keepCount)) {
+        fs.unlinkSync(file.path);
+        console.log(`Gelöscht: ${file.path}`);
+    }
+}
+
 
 //-----------------------------------------------------------------------------------
 //brief: kopiert die iobroker-backups von mountDir/daily/iobroker zu mountDir/weekly/iobroker bzw. zu mountDir/monthly/iobroker
@@ -102,7 +125,7 @@ function copyIobroker(datum, zielDir, min) {
          let fileDate = (fs.statSync(path.join(dir, files[i])).mtime).toISOString().split('T')[0];
          if (fileDate == datum.toISOString().split('T')[0]) { //fileDate == aktuelles Datum?
             fs.copyFileSync(path.join(dir, files[i]), path.join(zielDir, files[i]));
-            deleteOldestFile(zielDir, min, ((i===0) ? "javascript_" : "iobroker_"));
+            deleteOldFiles(zielDir, min, ((i===0) ? "javascript_" : "iobroker_"));
          }
       }
    } catch (err) {
@@ -137,7 +160,7 @@ function save() {
       tokens.forEach((token) => {if (token.startsWith(" --exclude")) exclude += token;}); 
       
       run(`tar${exclude} -czf ${file}${tokens[1]}`); //tar-cmd ausführen
-      deleteOldestFile(realDir, count); //älteste datei löschen
+      deleteOldFiles(realDir, count); //älteste datei löschen
    });
 
    //--- mariadb
@@ -166,7 +189,7 @@ function save() {
       --lock-all-tables \
       | gzip > ${mariaFile}`);
 
-   deleteOldestFile(`${dir}mariadb/`, count);
+   deleteOldFiles(`${dir}mariadb/`, count);
 
    //--- evcc (sqlite3 /var/lib/evcc/evcc.db ".backup '/home/pi/temp/evcc_backup.db'")
    //lokale zwischenspeicherung nötig, da sqlite nicht mit cifs-fritznas zusammen arbeitet
@@ -178,7 +201,7 @@ function save() {
       run(`cp '${tempFile}' '${destFile}'`);
    }
    
-   deleteOldestFile(`${dir}evcc/`, count);
+   deleteOldFiles(`${dir}evcc/`, count);
 
    //--- am monats-ersten bzw. montags iobroker-dateien kopieren
    if (count == 3 || count == 4) copyIobroker(datum, `${dir}iobroker/`, count);
