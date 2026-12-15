@@ -112,14 +112,33 @@ function copyIobroker(datum, zielDir, min) {
    let dir = `${mountDir}daily/iobroker/`;
 
    try {
-      const files = fs.readdirSync(dir);
+      //const files = fs.readdirSync(dir);
+
+      const files = fs.readdirSync(dir, { withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => {
+            const filePath = path.join(directory, entry.name);
+
+            return {
+                path: filePath,
+                mtime: fs.statSync(filePath).mtimeMs
+            };
+        });
+
+      
+      
+      
+      
+      
       if (files.length < 2) return;
    
-      files.sort((a, b) => { //nach datum absteigend sortieren; jüngste datei ist index 0
-         const aTime = fs.statSync(path.join(dir, a)).mtime;
-         const bTime = fs.statSync(path.join(dir, b)).mtime;
-         return bTime - aTime;
-      });
+      // files.sort((a, b) => { //nach datum absteigend sortieren; jüngste datei ist index 0
+      //    const aTime = fs.statSync(path.join(dir, a)).mtime;
+      //    const bTime = fs.statSync(path.join(dir, b)).mtime;
+      //    return bTime - aTime;
+      // });
+
+      files.sort((a, b) => b.mtime - a.mtime);
 
       for (let i = 0; i < 2; i++) { //die beiden jüngsten dateien kopieren (javascript + iobroker)
          let fileDate = (fs.statSync(path.join(dir, files[i])).mtime).toISOString().split('T')[0];
